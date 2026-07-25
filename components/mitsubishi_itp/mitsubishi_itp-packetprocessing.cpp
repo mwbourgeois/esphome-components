@@ -271,11 +271,27 @@ void MitsubishiUART::process_packet(const ErrorStateGetResponsePacket &packet) {
 void MitsubishiUART::process_packet(const Functions1GetResponsePacket &packet) {
   ESP_LOGV(TAG, "Processing %s", packet.to_string().c_str());
   route_packet_(packet);
+  for (const auto &kv : packet.get_codes()) {
+    function_codes_[kv.first] = kv.second;
+  }
+  functions_1_received_ = true;
+  if (function_codes_available()) {
+    ESP_LOGD(TAG, "Function codes complete: %zu entries", function_codes_.size());
+    alert_listeners_function_codes_();
+  }
 }
 
 void MitsubishiUART::process_packet(const Functions2GetResponsePacket &packet) {
   ESP_LOGV(TAG, "Processing %s", packet.to_string().c_str());
   route_packet_(packet);
+  for (const auto &kv : packet.get_codes()) {
+    function_codes_[kv.first] = kv.second;
+  }
+  functions_2_received_ = true;
+  if (function_codes_available()) {
+    ESP_LOGD(TAG, "Function codes complete: %zu entries", function_codes_.size());
+    alert_listeners_function_codes_();
+  }
 }
 
 void MitsubishiUART::process_packet(const SettingsSetRequestPacket &packet) {

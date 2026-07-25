@@ -1,5 +1,7 @@
 #pragma once
 
+#include <map>
+
 #include "esphome/core/application.h"
 #include "esphome/core/component.h"
 #include "esphome/components/uart/uart.h"
@@ -84,6 +86,20 @@ class MitsubishiUART : public PollingComponent, public climate::Climate, public 
 
   // Button triggers
   void reset_filter_status();
+
+  // Function codes (installer-menu settings, e.g. function 27 = fan-thermo-off
+  // in cool mode). Retrieved from the heat pump once per connect via
+  // Functions1/Functions2 GET packets. Persisted in the heat pump's EEPROM;
+  // this cache reflects the last read, not a live authoritative copy.
+  //
+  // Returns an empty map until both Functions1 and Functions2 responses have
+  // arrived. Individual values are 1/2/3; see equipment service manual for
+  // per-code meanings.
+  const std::map<uint8_t, uint8_t> &get_function_codes() const { return function_codes_; }
+  bool function_codes_available() const { return functions_1_received_ && functions_2_received_; }
+  // Discards the cache and re-requests both halves. Cache goes to
+  // function_codes_available() == false until both responses land.
+  void refresh_function_codes();
 
   // Zone control
   bool set_zone_active(uint8_t zone, bool active);
@@ -171,6 +187,15 @@ class MitsubishiUART : public PollingComponent, public climate::Climate, public 
   // Have we received at least one RunState response?
   bool run_state_received_ = false;
 
+  // Function-code cache. Populated by process_packet(Functions{1,2}...) as
+  // responses arrive. Merged, not replaced — Functions1 and Functions2 carry
+  // disjoint code ranges. functions_requested_ gates the initial send from
+  // update(); the received flags gate publish-when-complete logic.
+  std::map<uint8_t, uint8_t> function_codes_;
+  bool functions_requested_ = false;
+  bool functions_1_received_ = false;
+  bool functions_2_received_ = false;
+
 // Time Source
 #ifdef USE_TIME
   time::RealTimeClock *time_source_ = nullptr;
@@ -187,6 +212,11 @@ class MitsubishiUART : public PollingComponent, public climate::Climate, public 
   void alert_listeners_internal_temp_(const bool using_internal) const {
     for (auto *listener : this->listeners_) {
       listener->using_internal_temperature(using_internal);
+    }
+  }
+  void alert_listeners_function_codes_() const {
+    for (auto *listener : this->listeners_) {
+      listener->function_codes_updated(function_codes_);
     }
   }
 

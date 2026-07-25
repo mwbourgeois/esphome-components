@@ -36,5 +36,14 @@ class ThermostatBatterySensor : public MITPTextSensor {
   void process_packet(const ThermostatSensorStatusPacket &packet) override;
 };
 
+// Formats the full function-code table as a single space-separated string,
+// e.g. "01:1 02:2 03:1 07:3 25:1 27:1". Reflects the last-read state from
+// the heat pump's EEPROM. Empty until both Functions1 and Functions2 have
+// been received (see MitsubishiUART::function_codes_available()).
+class FunctionCodesSensor : public MITPTextSensor {
+ public:
+  void function_codes_updated(const std::map<uint8_t, uint8_t> &codes) override;
+};
+
 }  // namespace mitsubishi_itp
 }  // namespace esphome

@@ -136,6 +136,17 @@ void MitsubishiUART::update() {
     this->capabilities_requested_ = true;
   }
 
+  // Fetch function codes (installer-menu settings) once per connect. The heat
+  // pump stores these in EEPROM so they only change when someone writes them,
+  // and neither this component nor an MHK2 writes them on the normal poll —
+  // so a one-shot read at connect is sufficient. Use refresh_function_codes()
+  // to explicitly re-read (exposed as a button entity).
+  if (!this->functions_requested_) {
+    hp_bridge_.send_packet(GetRequestPacket::get_functions_1_instance());
+    hp_bridge_.send_packet(GetRequestPacket::get_functions_2_instance());
+    this->functions_requested_ = true;
+  }
+
   // Before requesting additional updates, publish any changes waiting from packets received
 
   // Notify all listeners a publish is happening, they will decide if actual publish is needed.
@@ -325,6 +336,15 @@ void MitsubishiUART::reset_filter_status() {
   SetRunStatePacket pkt = SetRunStatePacket();
   pkt.set_filter_reset(true);
   hp_bridge_.send_packet(pkt);
+}
+
+void MitsubishiUART::refresh_function_codes() {
+  ESP_LOGI(TAG, "Refreshing function codes from heat pump.");
+  function_codes_.clear();
+  functions_1_received_ = false;
+  functions_2_received_ = false;
+  hp_bridge_.send_packet(GetRequestPacket::get_functions_1_instance());
+  hp_bridge_.send_packet(GetRequestPacket::get_functions_2_instance());
 }
 
 }  // namespace mitsubishi_itp

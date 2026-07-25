@@ -133,10 +133,13 @@ async def to_code(config):
         cg.add(getattr(mitp_component, "set_recall_setpoint")(rs_conf))
 
     try:
+        # DEV: pinned to mwbourgeois/itp-packet's feature/function-code-read
+        # branch while the read-side function-code work is unmerged. Revert to
+        # muart-group/itp-packet@v1 before the upstream PR lands.
         cg.add_library(
             name="itp-packet",
-            repository="https://github.com/muart-group/itp-packet.git",
-            version="v1", # Follow the latest v1 release
+            repository="https://github.com/mwbourgeois/itp-packet.git",
+            version="feature/function-code-read",
         )
     except ValueError as e:
         # If a library is manually defined in the ESPHome config it will "conflict"

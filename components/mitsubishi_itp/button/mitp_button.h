@@ -20,5 +20,13 @@ class FilterResetButton : public MITPButton {
   void press_action() override { this->parent_->reset_filter_status(); }
 };
 
+// Triggers a fresh Functions1 + Functions2 read. The function-code cache is
+// otherwise populated only once per connect, so this is the way to observe a
+// change made externally (e.g. via a wired remote) without rebooting.
+class RefreshFunctionCodesButton : public MITPButton {
+ protected:
+  void press_action() override { this->parent_->refresh_function_codes(); }
+};
+
 }  // namespace mitsubishi_itp
 }  // namespace esphome

@@ -12,10 +12,15 @@ CONF_THERMOSTAT_BATTERY = "thermostat_battery"
 
 CONF_ERROR_CODE = "error_code"
 
+CONF_FUNCTION_CODES = "function_codes"
+
 ActualFanSensor = mitsubishi_itp_ns.class_("ActualFanSensor", text_sensor.TextSensor)
 ErrorCodeSensor = mitsubishi_itp_ns.class_("ErrorCodeSensor", text_sensor.TextSensor)
 ThermostatBatterySensor = mitsubishi_itp_ns.class_(
     "ThermostatBatterySensor", text_sensor.TextSensor
+)
+FunctionCodesSensor = mitsubishi_itp_ns.class_(
+    "FunctionCodesSensor", text_sensor.TextSensor
 )
 
 # TODO Storing the registration function here seems weird, but I can't figure out how to determine schema type later
@@ -31,6 +36,11 @@ SENSORS = dict[str, cv.Schema](
         CONF_THERMOSTAT_BATTERY: text_sensor.text_sensor_schema(
             ThermostatBatterySensor,
             icon="mdi:battery",
+        ),
+        CONF_FUNCTION_CODES: text_sensor.text_sensor_schema(
+            FunctionCodesSensor,
+            icon="mdi:tune",
+            entity_category="diagnostic",
         ),
     }
 )

@@ -1,5 +1,7 @@
 #include "mitp_text-sensor.h"
 
+#include <sstream>
+
 namespace esphome {
 namespace mitsubishi_itp {
 
@@ -23,6 +25,18 @@ void ThermostatBatterySensor::process_packet(const ThermostatSensorStatusPacket 
   if (packet.get_flags() & 0x08) {
     mitp_text_sensor_state_ = THERMOSTAT_BATTERY_STATE_NAMES[packet.get_thermostat_battery_state()];
   }
+}
+
+void FunctionCodesSensor::function_codes_updated(const std::map<uint8_t, uint8_t> &codes) {
+  std::ostringstream out;
+  bool first = true;
+  for (const auto &kv : codes) {
+    if (!first)
+      out << ' ';
+    first = false;
+    out << static_cast<int>(kv.first) << ':' << static_cast<int>(kv.second);
+  }
+  mitp_text_sensor_state_ = out.str();
 }
 
 }  // namespace mitsubishi_itp
