@@ -128,13 +128,16 @@ class MitsubishiUART : public PollingComponent,
 
 #ifdef USE_API
  protected:
-  // Trampoline for the ESPHome API service. Service args must be int32_t and
-  // service callbacks must be void-returning, so this adapter narrows,
-  // dispatches to set_function_code, and swallows the bool return. Failures
-  // are already logged inside set_function_code with WARN/ERROR severity.
-  void on_set_function_code_service_(int code, int value) {
+  // Trampoline for the ESPHome API service. ESPHome's user-service framework
+  // only instantiates its arg-marshalling templates for a small set of
+  // primitives (bool, int32_t, float, string, and vectors of those), so the
+  // signature must be int32_t. Callbacks must be void-returning, so this
+  // adapter narrows and dispatches. Failures are already logged inside
+  // set_function_code with WARN/ERROR severity.
+  void on_set_function_code_service_(int32_t code, int32_t value) {
     if (code < 0 || code > 255 || value < 0 || value > 255) {
-      ESP_LOGW(TAG, "set_function_code service called with out-of-range args (code=%d value=%d).", code, value);
+      ESP_LOGW(TAG, "set_function_code service called with out-of-range args (code=%d value=%d).",
+               static_cast<int>(code), static_cast<int>(value));
       return;
     }
     this->set_function_code(static_cast<uint8_t>(code), static_cast<uint8_t>(value));
