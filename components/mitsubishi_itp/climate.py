@@ -134,11 +134,13 @@ async def to_code(config):
 
     try:
         # DEV: pinned to mwbourgeois/itp-packet's feature/function-code-read
-        # branch while the read-side function-code work is unmerged. Revert to
+        # branch while the read-side function-code work is unmerged. The `#ref`
+        # in the URL is what ESPHome actually uses to check out — `version=` is
+        # ignored for git specs (only registry lookups honor it). Revert to
         # muart-group/itp-packet@v1 before the upstream PR lands.
         cg.add_library(
             name="itp-packet",
-            repository="https://github.com/mwbourgeois/itp-packet.git",
+            repository="https://github.com/mwbourgeois/itp-packet.git#feature/function-code-read",
             version="feature/function-code-read",
         )
     except ValueError as e:
