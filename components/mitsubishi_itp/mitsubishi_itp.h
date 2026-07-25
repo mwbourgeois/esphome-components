@@ -9,6 +9,9 @@
 #include "esphome/components/time/real_time_clock.h"
 #endif
 #include "esphome/components/climate/climate.h"
+#ifdef USE_API
+#include "esphome/components/api/custom_api_device.h"
+#endif
 #include "mitp_listener.h"
 #include "itp_packets.h"
 #include "itp_packetprocessor.h"
@@ -32,7 +35,14 @@ inline const char *TEMPERATURE_SOURCE_THERMOSTAT = "Thermostat";
 
 const auto MAX_RECALL_MODE_INDEX = climate::ClimateMode::CLIMATE_MODE_DRY;
 
-class MitsubishiUART : public PollingComponent, public climate::Climate, public PacketProcessor {
+class MitsubishiUART : public PollingComponent,
+                       public climate::Climate,
+                       public PacketProcessor
+#ifdef USE_API
+    ,
+                       public api::CustomAPIDevice
+#endif
+{
  public:
   /**
    * Create a new MitsubishiUART with the specified esphome::uart::UARTComponent.
@@ -100,6 +110,38 @@ class MitsubishiUART : public PollingComponent, public climate::Climate, public 
   // Discards the cache and re-requests both halves. Cache goes to
   // function_codes_available() == false until both responses land.
   void refresh_function_codes();
+
+  // Writes a single function code to the heat pump's EEPROM. Read-modify-write:
+  // requires function_codes_available() to be true so the two raw halves are
+  // in cache; mutates the byte for `code` in whichever half owns it, then
+  // sends both FUNCTIONS_SET packets in sequence. Both must land for the
+  // heat pump to commit.
+  //
+  // value must be 1..3 per protocol. Returns false if the cache is not yet
+  // populated, the code is not present on the device, or the value is out of
+  // range; the write is not attempted in any of those cases.
+  //
+  // On success, the local cache (function_codes_ + raw halves) is updated
+  // optimistically before send. A subsequent refresh_function_codes()
+  // reconciles against the actual EEPROM state.
+  bool set_function_code(uint8_t code, uint8_t value);
+
+#ifdef USE_API
+ protected:
+  // Trampoline for the ESPHome API service. Service args must be int32_t and
+  // service callbacks must be void-returning, so this adapter narrows,
+  // dispatches to set_function_code, and swallows the bool return. Failures
+  // are already logged inside set_function_code with WARN/ERROR severity.
+  void on_set_function_code_service_(int code, int value) {
+    if (code < 0 || code > 255 || value < 0 || value > 255) {
+      ESP_LOGW(TAG, "set_function_code service called with out-of-range args (code=%d value=%d).", code, value);
+      return;
+    }
+    this->set_function_code(static_cast<uint8_t>(code), static_cast<uint8_t>(value));
+  }
+
+ public:
+#endif
 
   // Zone control
   bool set_zone_active(uint8_t zone, bool active);
@@ -192,6 +234,11 @@ class MitsubishiUART : public PollingComponent, public climate::Climate, public 
   // disjoint code ranges. functions_requested_ gates the initial send from
   // update(); the received flags gate publish-when-complete logic.
   std::map<uint8_t, uint8_t> function_codes_;
+  // Raw 15-byte payloads from the two halves, kept alongside the parsed map
+  // so writes can round-trip unknown slots without zeroing them. Only valid
+  // once functions_{1,2}_received_ are true.
+  uint8_t function_codes_raw_1_[itp_packet::FUNCTION_CODES_PER_PACKET] = {};
+  uint8_t function_codes_raw_2_[itp_packet::FUNCTION_CODES_PER_PACKET] = {};
   bool functions_requested_ = false;
   bool functions_1_received_ = false;
   bool functions_2_received_ = false;

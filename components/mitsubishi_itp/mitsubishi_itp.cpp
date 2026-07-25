@@ -34,6 +34,16 @@ void MitsubishiUART::setup() {
 #ifdef USE_TIME
   this->time_source_->add_on_time_sync_callback([this] { this->time_sync_ = true; });
 #endif
+#ifdef USE_API
+  // Expose the write path as a Home Assistant service. Requires
+  // `api: custom_services: true` in the user's yaml — otherwise
+  // register_service() static_asserts.
+  //
+  // Callable in HA as: esphome.<device_name>_set_function_code
+  // with fields { code: int, value: int }. code is the +100 form as read
+  // (e.g. 127 for function 27); value is 1..3 per protocol.
+  this->register_service(&MitsubishiUART::on_set_function_code_service_, "set_function_code", {"code", "value"});
+#endif
 }
 
 void MitsubishiUART::restore_preferences_() {
@@ -343,8 +353,94 @@ void MitsubishiUART::refresh_function_codes() {
   function_codes_.clear();
   functions_1_received_ = false;
   functions_2_received_ = false;
+  // Raw caches are backing storage for future writes; wipe them too so a
+  // stale byte can't leak into a set_function_code() call between refresh
+  // start and both halves landing.
+  std::fill(std::begin(function_codes_raw_1_), std::end(function_codes_raw_1_), 0);
+  std::fill(std::begin(function_codes_raw_2_), std::end(function_codes_raw_2_), 0);
   hp_bridge_.send_packet(GetRequestPacket::get_functions_1_instance());
   hp_bridge_.send_packet(GetRequestPacket::get_functions_2_instance());
+}
+
+bool MitsubishiUART::set_function_code(uint8_t code, uint8_t value) {
+  if (!function_codes_available()) {
+    ESP_LOGW(TAG,
+             "Refusing to write function code %u=%u: cache is not populated yet. "
+             "Wait for the initial read to complete (or press Refresh Function Codes).",
+             code, value);
+    return false;
+  }
+  if (value < 1 || value > 3) {
+    ESP_LOGW(TAG, "Refusing to write function code %u=%u: value must be 1..3.", code, value);
+    return false;
+  }
+  const auto it = function_codes_.find(code);
+  if (it == function_codes_.end()) {
+    ESP_LOGW(TAG, "Refusing to write function code %u=%u: code not present on this device.", code, value);
+    return false;
+  }
+  if (it->second == value) {
+    ESP_LOGI(TAG, "Function code %u already at %u; sending anyway to force a heat-pump ACK.", code, value);
+  }
+
+  // Mutate whichever half owns the code, then send both halves. Attempting
+  // set_code_value() on both is intentional — if the mutation succeeds on
+  // one, the other returns false and we send both halves anyway (unchanged
+  // half + mutated half). The heat pump requires both to commit; sending
+  // only one leaves the EEPROM untouched.
+  Functions1SetRequestPacket pkt1;
+  pkt1.set_raw_payload(function_codes_raw_1_);
+  const bool mutated_1 = pkt1.set_code_value(code, value);
+
+  Functions2SetRequestPacket pkt2;
+  pkt2.set_raw_payload(function_codes_raw_2_);
+  const bool mutated_2 = pkt2.set_code_value(code, value);
+
+  if (!mutated_1 && !mutated_2) {
+    // Cache said the code was present, but neither half claimed it. This is
+    // a bug in our parsing or an inconsistent cache; refuse rather than
+    // corrupting the EEPROM.
+    ESP_LOGE(TAG, "Function code %u present in cache but not in raw halves; refusing to write.", code);
+    return false;
+  }
+
+  ESP_LOGI(TAG, "Writing function code %u=%u (was %u).", code, value, it->second);
+  hp_bridge_.send_packet(pkt1);
+  hp_bridge_.send_packet(pkt2);
+
+  // Optimistic local update. Mirror what we sent into our raw caches so a
+  // subsequent set_function_code() for a different code sees the just-updated
+  // state, not the pre-write state.
+  //
+  // The heat pump ACKs each half independently via SetResponsePacket; we
+  // don't currently correlate ACK-to-write, so a failed commit will only
+  // show up on the next refresh_function_codes(). TODO: track pending
+  // writes and roll back if SetResponsePacket reports failure.
+  function_codes_[code] = value;
+  if (mutated_1) {
+    for (uint8_t i = 0; i < itp_packet::FUNCTION_CODES_PER_PACKET; i++) {
+      const uint8_t b = function_codes_raw_1_[i];
+      if (b == 0)
+        continue;
+      if ((((b >> 2) & 0xff) + itp_packet::FUNCTION_CODES_BASE) == code) {
+        function_codes_raw_1_[i] = (b & 0xfc) | (value & 0x3);
+        break;
+      }
+    }
+  }
+  if (mutated_2) {
+    for (uint8_t i = 0; i < itp_packet::FUNCTION_CODES_PER_PACKET; i++) {
+      const uint8_t b = function_codes_raw_2_[i];
+      if (b == 0)
+        continue;
+      if ((((b >> 2) & 0xff) + itp_packet::FUNCTION_CODES_BASE) == code) {
+        function_codes_raw_2_[i] = (b & 0xfc) | (value & 0x3);
+        break;
+      }
+    }
+  }
+  alert_listeners_function_codes_();
+  return true;
 }
 
 }  // namespace mitsubishi_itp

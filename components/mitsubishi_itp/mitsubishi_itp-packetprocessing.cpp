@@ -274,6 +274,7 @@ void MitsubishiUART::process_packet(const Functions1GetResponsePacket &packet) {
   for (const auto &kv : packet.get_codes()) {
     function_codes_[kv.first] = kv.second;
   }
+  packet.get_raw_payload(function_codes_raw_1_);
   functions_1_received_ = true;
   if (function_codes_available()) {
     ESP_LOGD(TAG, "Function codes complete: %zu entries", function_codes_.size());
@@ -287,6 +288,7 @@ void MitsubishiUART::process_packet(const Functions2GetResponsePacket &packet) {
   for (const auto &kv : packet.get_codes()) {
     function_codes_[kv.first] = kv.second;
   }
+  packet.get_raw_payload(function_codes_raw_2_);
   functions_2_received_ = true;
   if (function_codes_available()) {
     ESP_LOGD(TAG, "Function codes complete: %zu entries", function_codes_.size());
