@@ -34,10 +34,12 @@ void MitsubishiUART::setup() {
 #ifdef USE_TIME
   this->time_source_->add_on_time_sync_callback([this] { this->time_sync_ = true; });
 #endif
-#ifdef USE_API
-  // Expose the write path as a Home Assistant service. Requires
-  // `api: custom_services: true` in the user's yaml — otherwise
-  // register_service() static_asserts.
+#if defined(USE_API) && defined(USE_API_CUSTOM_SERVICES)
+  // Expose the write path as a Home Assistant service. Only registered when
+  // the user has `api: custom_services: true` in their yaml — the
+  // USE_API_CUSTOM_SERVICES gate matches register_service()'s own
+  // requirement, so a config without custom services (e.g. a flash-
+  // constrained ESP8266 that only needs the read path) still builds.
   //
   // Callable in HA as: esphome.<device_name>_set_function_code
   // with fields { code: int, value: int }. code is the +100 form as read
