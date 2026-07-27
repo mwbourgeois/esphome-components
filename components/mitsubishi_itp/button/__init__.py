@@ -4,7 +4,12 @@ import esphome.config_validation as cv
 from esphome.const import ENTITY_CATEGORY_CONFIG, ENTITY_CATEGORY_DIAGNOSTIC
 from esphome.core import coroutine
 
-from ...mitsubishi_itp import CONF_MITSUBISHI_ITP_ID, MitsubishiUART, mitsubishi_itp_ns
+from ...mitsubishi_itp import (
+    CONF_MITSUBISHI_ITP_ID,
+    MitsubishiUART,
+    mitsubishi_itp_ns,
+    require_function_codes_enabled,
+)
 
 CONF_FILTER_RESET_BUTTON = "filter_reset_button"
 CONF_REFRESH_FUNCTION_CODES_BUTTON = "refresh_function_codes_button"
@@ -39,6 +44,18 @@ CONFIG_SCHEMA = cv.Schema(
         for button_designator, button_schema in BUTTONS.items()
     }
 )
+
+
+def _final_validate(config):
+    # The refresh_function_codes button requires the parent climate's
+    # `function_codes: true` flag (which compiles in the read machinery and
+    # the refresh_function_codes() method this button calls).
+    if CONF_REFRESH_FUNCTION_CODES_BUTTON in config:
+        require_function_codes_enabled("button")(config[CONF_MITSUBISHI_ITP_ID])
+    return config
+
+
+FINAL_VALIDATE_SCHEMA = _final_validate
 
 
 @coroutine

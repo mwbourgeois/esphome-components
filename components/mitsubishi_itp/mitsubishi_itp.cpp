@@ -34,7 +34,7 @@ void MitsubishiUART::setup() {
 #ifdef USE_TIME
   this->time_source_->add_on_time_sync_callback([this] { this->time_sync_ = true; });
 #endif
-#if defined(USE_API) && defined(USE_API_CUSTOM_SERVICES)
+#if defined(USE_MITP_FUNCTION_CODES) && defined(USE_API) && defined(USE_API_CUSTOM_SERVICES)
   // Expose the write path as a Home Assistant service. Only registered when
   // the user has `api: custom_services: true` in their yaml — the
   // USE_API_CUSTOM_SERVICES gate matches register_service()'s own
@@ -148,6 +148,7 @@ void MitsubishiUART::update() {
     this->capabilities_requested_ = true;
   }
 
+#ifdef USE_MITP_FUNCTION_CODES
   // Fetch function codes (installer-menu settings) once per connect. The heat
   // pump stores these in EEPROM so they only change when someone writes them,
   // and neither this component nor an MHK2 writes them on the normal poll —
@@ -158,6 +159,7 @@ void MitsubishiUART::update() {
     hp_bridge_.send_packet(GetRequestPacket::get_functions_2_instance());
     this->functions_requested_ = true;
   }
+#endif
 
   // Before requesting additional updates, publish any changes waiting from packets received
 
@@ -350,6 +352,7 @@ void MitsubishiUART::reset_filter_status() {
   hp_bridge_.send_packet(pkt);
 }
 
+#ifdef USE_MITP_FUNCTION_CODES
 void MitsubishiUART::refresh_function_codes() {
   ESP_LOGI(TAG, "Refreshing function codes from heat pump.");
   function_codes_.clear();
@@ -444,6 +447,7 @@ bool MitsubishiUART::set_function_code(uint8_t code, uint8_t value) {
   alert_listeners_function_codes_();
   return true;
 }
+#endif  // USE_MITP_FUNCTION_CODES
 
 }  // namespace mitsubishi_itp
 }  // namespace esphome

@@ -268,6 +268,7 @@ void MitsubishiUART::process_packet(const ErrorStateGetResponsePacket &packet) {
   alert_listeners_packet_(packet);
 }
 
+#ifdef USE_MITP_FUNCTION_CODES
 void MitsubishiUART::process_packet(const Functions1GetResponsePacket &packet) {
   ESP_LOGV(TAG, "Processing %s", packet.to_string().c_str());
   route_packet_(packet);
@@ -295,6 +296,7 @@ void MitsubishiUART::process_packet(const Functions2GetResponsePacket &packet) {
     alert_listeners_function_codes_();
   }
 }
+#endif  // USE_MITP_FUNCTION_CODES
 
 void MitsubishiUART::process_packet(const SettingsSetRequestPacket &packet) {
   float packet_temp = packet.get_target_temp();

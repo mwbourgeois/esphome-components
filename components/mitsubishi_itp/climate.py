@@ -24,6 +24,7 @@ CONF_ENHANCED_MHK_SUPPORT = (
 )
 CONF_MHK_F_CORRECTION = "mhk_fahrenheit_correction"
 CONF_RECALL_SETPOINT = "recall_setpoint"
+CONF_FUNCTION_CODES = "function_codes"
 
 DEFAULT_POLLING_INTERVAL = "5s"
 
@@ -53,6 +54,13 @@ CONFIG_SCHEMA = (
             cv.Optional(CONF_ENHANCED_MHK_SUPPORT, default=False): cv.boolean,
             cv.Optional(CONF_MHK_F_CORRECTION, default=False): cv.boolean,
             cv.Optional(CONF_RECALL_SETPOINT, default=False): cv.boolean,
+            # Off by default: most equipment (all wall units observed so far)
+            # reports an empty function-code table over CN105, so the read is
+            # useless for them and the code shouldn't cost flash or clutter the
+            # entity list. Enabling this compiles in the fetch/cache/service and
+            # is a prerequisite for the function_codes text_sensor and
+            # refresh_function_codes button (they fail validation without it).
+            cv.Optional(CONF_FUNCTION_CODES, default=False): cv.boolean,
         }
     )
     .extend(cv.polling_component_schema(DEFAULT_POLLING_INTERVAL))
@@ -131,6 +139,13 @@ async def to_code(config):
         cg.add(getattr(mitp_component, "set_mhk_f_correction")(mhk_f_correction))
     if rs_conf := config.get(CONF_RECALL_SETPOINT):
         cg.add(getattr(mitp_component, "set_recall_setpoint")(rs_conf))
+
+    # Function-code support is opt-in and gated behind a compile define so the
+    # fetch/cache/service machinery compiles out entirely when unused. The
+    # function_codes text_sensor and refresh_function_codes button check for
+    # this define via final validation and error if it's off.
+    if config.get(CONF_FUNCTION_CODES):
+        cg.add_define("USE_MITP_FUNCTION_CODES")
 
     try:
         # DEV: pinned to mwbourgeois/itp-packet's feature/function-code-read

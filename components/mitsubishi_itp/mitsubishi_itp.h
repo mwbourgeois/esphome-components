@@ -97,10 +97,13 @@ class MitsubishiUART : public PollingComponent,
   // Button triggers
   void reset_filter_status();
 
+#ifdef USE_MITP_FUNCTION_CODES
   // Function codes (installer-menu settings, e.g. function 27 = fan-thermo-off
-  // in cool mode). Retrieved from the heat pump once per connect via
-  // Functions1/Functions2 GET packets. Persisted in the heat pump's EEPROM;
-  // this cache reflects the last read, not a live authoritative copy.
+  // in cool mode). Opt-in via `function_codes: true` on the climate platform —
+  // most equipment (all wall units observed) reports an empty table, so this
+  // whole path compiles out by default. Retrieved from the heat pump once per
+  // connect via Functions1/Functions2 GET packets. Persisted in the heat
+  // pump's EEPROM; this cache reflects the last read, not a live copy.
   //
   // Returns an empty map until both Functions1 and Functions2 responses have
   // arrived. Individual values are 1/2/3; see equipment service manual for
@@ -144,7 +147,8 @@ class MitsubishiUART : public PollingComponent,
   }
 
  public:
-#endif
+#endif  // USE_API
+#endif  // USE_MITP_FUNCTION_CODES
 
   // Zone control
   bool set_zone_active(uint8_t zone, bool active);
@@ -178,8 +182,10 @@ class MitsubishiUART : public PollingComponent,
   void process_packet(const StatusGetResponsePacket &packet) override;
   void process_packet(const RunStateGetResponsePacket &packet) override;
   void process_packet(const ErrorStateGetResponsePacket &packet) override;
+#ifdef USE_MITP_FUNCTION_CODES
   void process_packet(const Functions1GetResponsePacket &packet) override;
   void process_packet(const Functions2GetResponsePacket &packet) override;
+#endif
   void process_packet(const SettingsSetRequestPacket &packet) override;
   void process_packet(const RemoteTemperatureSetRequestPacket &packet) override;
   void process_packet(const ThermostatSensorStatusPacket &packet) override;
@@ -232,6 +238,7 @@ class MitsubishiUART : public PollingComponent,
   // Have we received at least one RunState response?
   bool run_state_received_ = false;
 
+#ifdef USE_MITP_FUNCTION_CODES
   // Function-code cache. Populated by process_packet(Functions{1,2}...) as
   // responses arrive. Merged, not replaced — Functions1 and Functions2 carry
   // disjoint code ranges. functions_requested_ gates the initial send from
@@ -245,6 +252,7 @@ class MitsubishiUART : public PollingComponent,
   bool functions_requested_ = false;
   bool functions_1_received_ = false;
   bool functions_2_received_ = false;
+#endif
 
 // Time Source
 #ifdef USE_TIME
@@ -264,11 +272,13 @@ class MitsubishiUART : public PollingComponent,
       listener->using_internal_temperature(using_internal);
     }
   }
+#ifdef USE_MITP_FUNCTION_CODES
   void alert_listeners_function_codes_() const {
     for (auto *listener : this->listeners_) {
       listener->function_codes_updated(function_codes_);
     }
   }
+#endif
 
   // Temperature select extras
   struct TemperatureReport {
