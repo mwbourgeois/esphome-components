@@ -27,6 +27,7 @@ void ThermostatBatterySensor::process_packet(const ThermostatSensorStatusPacket 
   }
 }
 
+#ifdef USE_MITP_FUNCTION_CODES
 void FunctionCodesSensor::function_codes_updated(const std::map<uint8_t, uint8_t> &codes) {
   std::ostringstream out;
   bool first = true;
@@ -38,6 +39,7 @@ void FunctionCodesSensor::function_codes_updated(const std::map<uint8_t, uint8_t
   }
   mitp_text_sensor_state_ = out.str();
 }
+#endif
 
 }  // namespace mitsubishi_itp
 }  // namespace esphome
